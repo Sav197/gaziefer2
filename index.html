@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Газифікація біомаси - Симулятор газогенератора</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js">
+    </script>
+    <style>
+        /* ─── Reset & Base ─── */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0b1a1f;
+            color: #e8f0f0;
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .app {
+            max-width: 1400px;
+            width: 100%;
+            background: linear-gradient(145deg, #122a30 0%, #0d1f24 100%);
+            border-radius: 32px;
+            padding: 28px 32px 32px;
+            box-shadow: 0 25px 50px -8px rgba(0, 0, 0, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        /* ─── Header ─── */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 28px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-bottom: 18px;
+        }
+        .header-left h1 {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            background: linear-gradient(135deg, #b3e5c8, #7ddfb0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header-left .sub {
+            font-size: 14px;
+            color: #8ab8b0;
+            font-weight: 400;
+            margin-top: 2px;
+            letter-spacing: 0.2px;
+        }
+        .header-right {
+            display: flex;
+            gap: 18px;
+            font-size: 13px;
+            color: #8ab8b0;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 8px 18px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .header-right span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .badge {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 4px;
+        }
+        .badge.green {
+            background: #4cd9a0;
+        }
+        .badge.orange {
+            background: #e8a84c;
+        }
+
+        /* ─── Main Grid ─── */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 28px;
+            margin-bottom: 28px;
+        }
+        @media (max-width: 860px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ─── Gasifier Canvas ─── */
+        .gasifier-wrap {
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 20px;
+            padding: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+            min-height: 420px;
+        }
+        .gasifier-wrap canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+            background: radial-gradient(ellipse at 50% 80%, #142e34, #09161a);
+            cursor: default;
+        }
+        .gasifier-label {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: #6a9a94;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 4px 18px;
+            border-radius: 30px;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        /* ─── Controls Panel ─── */
+        .controls {
+            background: rgba(0, 0, 0, 0.30);
+            border-radius: 20px;
+            padding: 20px 22px 22px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .controls .ctrl-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .controls .ctrl-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #b8ddd6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .controls .ctrl-group label .val {
+            font-weight: 700;
+            color: #e5f5f0;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 0 12px;
+            border-radius: 30px;
+            font-size: 14px;
+            min-width: 52px;
+            text-align: center;
+        }
+        .controls .ctrl-group input[type="range"] {
+            width: 100%;
+            height: 4px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: linear-gradient(90deg, #1d4d4a, #4cd9a0);
+            border-radius: 4px;
+            outline: none;
+            transition: background 0.2s;
+            margin: 4px 0 2px;
+        }
+        .controls .ctrl-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: radial-gradient(circle, #6fdfb0, #36b888);
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #0f2a2a;
+            box-shadow: 0 0 12px rgba(76, 217, 160, 0.35);
+            transition: 0.15s;
+        }
+        .controls .ctrl-group input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            box-shadow: 0 0 20px rgba(76, 217, 160, 0.5);
+        }
+        .controls .ctrl-group input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: radial-gradient(circle, #6fdfb0, #36b888);
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #0f2a2a;
+        }
+        .ctrl-hint {
+            font-size: 11px;
+            color: #62918a;
+            margin-top: 2px;
+            letter-spacing: 0.2px;
+        }
+        .optimal-tag {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 600;
+            background: #1d4d3e;
+            color: #7ddfb0;
+            padding: 0 10px;
+            border-radius: 30px;
+            margin-left: 6px;
+            letter-spacing: 0.3px;
+        }
+
+        /* ─── Composition Display ─── */
+        .comp-display {
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 14px;
+            padding: 14px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            margin-top: 4px;
+        }
+        .comp-display .title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #7baaa2;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 10px;
+        }
+        .comp-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 6px 12px;
+        }
+        .comp-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .comp-item .label {
+            color: #9ac7be;
+        }
+        .comp-item .value {
+            font-weight: 700;
+            color: #e5f5f0;
+        }
+        .comp-item .value .pct {
+            font-weight: 400;
+            color: #7baaa2;
+            font-size: 12px;
+        }
+
+        /* ─── Metrics ─── */
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 4px;
+        }
+        .metric-box {
+            background: rgba(0, 0, 0, 0.20);
+            border-radius: 12px;
+            padding: 10px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            text-align: center;
+        }
+        .metric-box .mval {
+            font-size: 20px;
+            font-weight: 700;
+            color: #e5f5f0;
+            line-height: 1.2;
+        }
+        .metric-box .mlabel {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #6a9a94;
+            margin-top: 2px;
+        }
+        .metric-box .mval .unit {
+            font-size: 13px;
+            font-weight: 400;
+            color: #6a9a94;
+            margin-left: 2px;
+        }
+        .metric-box.good {
+            border-color: rgba(76, 217, 160, 0.25);
+        }
+        .metric-box.warn {
+            border-color: rgba(232, 168, 76, 0.25);
+        }
+
+        /* ─── Chart Section ─── */
+        .chart-section {
+            background: rgba(0, 0, 0, 0.20);
+            border-radius: 20px;
+            padding: 18px 20px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            margin-top: 6px;
+        }
+        .chart-section .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .chart-section .chart-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #c6e6df;
+        }
+        .chart-section .chart-header .note {
+            font-size: 12px;
+            color: #62918a;
+        }
+        .chart-wrap {
+            position: relative;
+            height: 180px;
+        }
+
+        /* ─── Responsive ─── */
+        @media (max-width: 600px) {
+            .app {
+                padding: 16px;
+            }
+            .header-left h1 {
+                font-size: 20px;
+            }
+            .controls {
+                padding: 16px;
+            }
+            .comp-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .metrics {
+                grid-template-columns: 1fr 1fr;
+            }
+            .chart-wrap {
+                height: 140px;
+            }
+            .header-right {
+                font-size: 11px;
+                padding: 4px 12px;
+                flex-wrap: wrap;
+            }
+        }
+        @media (max-width: 400px) {
+            .comp-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ─── Scrollbar ─── */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2d5f58;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3d7f78;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app">
+        <!-- ─── HEADER ─── -->
+        <div class="header">
+            <div class="header-left">
+                <h1>🌳 Газифікація деревовидної біомаси</h1>
+                <div class="sub">Газогенератор зворотного процесу · симуляція складу газу</div>
+            </div>
+            <div class="header-right">
+                <span><span class="badge green"></span> Оптимально</span>
+                <span><span class="badge orange"></span> Коригування</span>
+                <span>D = 200 мм</span>
+            </div>
+        </div>
+
+        <!-- ─── MAIN GRID ─── -->
+        <div class="main-grid">
+            <!-- Gasifier -->
+            <div class="gasifier-wrap">
+                <canvas id="gasifierCanvas" width="600" height="420"></canvas>
+                <div class="gasifier-label">▼ Газогенератор зворотного процесу ▼</div>
+            </div>
+
+            <!-- Controls -->
+            <div class="controls">
+                <div class="ctrl-group">
+                    <label>
+                        <span>🌬️ Коефіцієнт еквівалентності (ER)</span>
+                        <span class="val" id="erVal">0.325</span>
+                    </label>
+                    <input type="range" id="erSlider" min="0.18" max="0.45" step="0.001" value="0.325" />
+                    <div class="ctrl-hint">Оптимум: 0.30 – 0.35 <span class="optimal-tag">✓</span></div>
+                </div>
+
+                <div class="ctrl-group">
+                    <label>
+                        <span>📏 Висота зони газифікації (H)</span>
+                        <span class="val" id="hVal">110 мм</span>
+                    </label>
+                    <input type="range" id="hSlider" min="40" max="200" step="1" value="110" />
+                    <div class="ctrl-hint">H / D = <span id="hdRatio">0.55</span> &nbsp;·&nbsp; Оптимум: 0.50 – 0.60 <span class="optimal-tag">✓</span></div>
+                </div>
+
+                <div class="ctrl-group">
+                    <label>
+                        <span>🪵 Розмір шматків палива (d)</span>
+                        <span class="val" id="dVal">30 мм</span>
+                    </label>
+                    <input type="range" id="dSlider" min="8" max="80" step="1" value="30" />
+                    <div class="ctrl-hint">Дрібніші → краща газифікація</div>
+                </div>
+
+                <!-- Composition -->
+                <div class="comp-display">
+                    <div class="title">⬡ Склад генераторного газу</div>
+                    <div class="comp-grid" id="compGrid">
+                        <div class="comp-item"><span class="label">CO</span><span class="value" id="dispCO">21.0<span class="pct">%</span></span></div>
+                        <div class="comp-item"><span class="label">H₂</span><span class="value" id="dispH2">16.0<span class="pct">%</span></span></div>
+                        <div class="comp-item"><span class="label">CH₄</span><span class="value" id="dispCH4">3.5<span class="pct">%</span></span></div>
+                        <div class="comp-item"><span class="label">CO₂</span><span class="value" id="dispCO2">10.5<span class="pct">%</span></span></div>
+                        <div class="comp-item"><span class="label">N₂</span><span class="value" id="dispN2">49.0<span class="pct">%</span></span></div>
+                        <div class="comp-item" style="border-bottom:none;"><span class="label">Σ</span><span class="value" id="dispSum" style="color:#7baaa2;">100.0%</span></div>
+                    </div>
+                </div>
+
+                <!-- Metrics -->
+                <div class="metrics">
+                    <div class="metric-box good">
+                        <div class="mval" id="metricLHV">4.52 <span class="unit">MJ/m³</span></div>
+                        <div class="mlabel">Нижча теплота згоряння</div>
+                    </div>
+                    <div class="metric-box good">
+                        <div class="mval" id="metricEff">74.2 <span class="unit">%</span></div>
+                        <div class="mlabel">Ефективність газифікації</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── CHART ─── -->
+        <div class="chart-section">
+            <div class="chart-header">
+                <h3>📊 Склад газу за компонентами</h3>
+                <span class="note">Зміна параметрів → оновлення</span>
+            </div>
+            <div class="chart-wrap">
+                <canvas id="compChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════════════
+        // 1.  МОДЕЛЬ ГАЗИФІКАЦІЇ
+        // ═══════════════════════════════════════════════════════════════
+
+        const DIAMETER = 200; // мм
+
+        // Базовий склад при оптимальних умовах (ER=0.325, H/D=0.55, d=30мм)
+        const BASE = {
+            CO: 21.0,
+            H2: 16.0,
+            CH4: 3.5,
+            CO2: 10.5,
+            N2: 49.0
+        };
+        const COMP_KEYS = ['CO', 'H2', 'CH4', 'CO2', 'N2'];
+        const COMP_LABELS = {
+            CO: 'CO',
+            H2: 'H₂',
+            CH4: 'CH₄',
+            CO2: 'CO₂',
+            N2: 'N₂'
+        };
+        const COMP_COLORS = {
+            CO: '#4cd9a0',
+            H2: '#78c8ff',
+            CH4: '#f5b86e',
+            CO2: '#e8846e',
+            N2: '#a8b8c8'
+        };
+
+        // Коригувальні функції
+        function f_ER(er, gas) {
+            const opt = 0.325;
+            const delta = er - opt;
+            switch (gas) {
+                case 'CO':
+                case 'H2':
+                    // параболічний пік в оптимумі
+                    return 1 - 4.2 * delta * delta;
+                case 'CH4':
+                    return 1 - 1.8 * delta;
+                case 'CO2':
+                    return 1 + 2.2 * delta;
+                case 'N2':
+                    return 1 + 1.6 * delta;
+                default:
+                    return 1;
+            }
+        }
+
+        function f_HD(hd, gas) {
+            // hd = H / D  (0.2 … 1.0)
+            const opt = 0.55;
+            // сигмоїда: насичення після opt
+            const s = 1 / (1 + Math.exp(-6 * (hd - opt + 0.08)));
+            switch (gas) {
+                case 'CO':
+                case 'H2':
+                    return 0.82 + 0.36 * s;
+                case 'CH4':
+                    return 0.88 + 0.20 * s;
+                case 'CO2':
+                    return 1.22 - 0.38 * s;
+                case 'N2':
+                    return 1.06 - 0.10 * s;
+                default:
+                    return 1;
+            }
+        }
+
+        function f_d(d, gas) {
+            // d – розмір частинок (мм), 8…80
+            const ref = 30;
+            const norm = (d - ref) / 50; // -0.44 … +1.0
+            switch (gas) {
+                case 'CO':
+                case 'H2':
+                    return 1 - 0.35 * norm;
+                case 'CH4':
+                    return 1 + 0.25 * norm;
+                case 'CO2':
+                    return 1 + 0.30 * norm;
+                case 'N2':
+                    return 1 + 0.12 * norm;
+                default:
+                    return 1;
+            }
+        }
+
+        // Розрахунок складу
+        function computeGas(er, h, d) {
+            const hd = h / DIAMETER;
+            const raw = {};
+            let sum = 0;
+            for (const key of COMP_KEYS) {
+                let val = BASE[key] * f_ER(er, key) * f_HD(hd, key) * f_d(d, key);
+                // кліпінг для запобігання викидів
+                val = Math.max(0.5, Math.min(55, val));
+                raw[key] = val;
+                sum += val;
+            }
+            // нормалізація до 100%
+            const norm = {};
+            for (const key of COMP_KEYS) {
+                norm[key] = (raw[key] / sum) * 100;
+            }
+            return norm;
+        }
+
+        // ─── Похідні метрики ───
+        function computeLHV(gas) {
+            // MJ/m³ (нижча теплота згоряння для сухого газу)
+            const cv = { CO: 12.64, H2: 10.78, CH4: 35.88, CO2: 0, N2: 0 };
+            let lhv = 0;
+            for (const key of COMP_KEYS) {
+                lhv += (gas[key] / 100) * cv[key];
+            }
+            return lhv;
+        }
+
+        function computeEfficiency(gas, er) {
+            // приблизна ефективність газифікації (0…100%)
+            const lhv = computeLHV(gas);
+            // пік ефективності при ER ~0.32, H/D ~0.55, d ~30
+            const baseEff = 76;
+            const erPenalty = 12 * Math.pow((er - 0.325), 2);
+            // додаткові штрафи за неоптимальні параметри (вбудовані в склад)
+            const coRatio = gas.CO / (gas.CO + gas.CO2 + 0.01);
+            const h2Ratio = gas.H2 / (gas.H2 + gas.CO + 0.01);
+            const quality = 0.6 * coRatio + 0.4 * Math.min(1, h2Ratio * 2.5);
+            const eff = Math.min(82, Math.max(45, baseEff - erPenalty * 1.2 + (quality - 0.45) * 18));
+            return Math.round(eff * 10) / 10;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // 2.  ВІЗУАЛІЗАЦІЯ ГАЗОГЕНЕРАТОРА (Canvas)
+        // ═══════════════════════════════════════════════════════════════
+
+        const canvas = document.getElementById('gasifierCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = 600,
+            H = 420;
+
+        // стан анімації
+        let animFrame = 0;
+        let particles = [];
+
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < 60; i++) {
+                particles.push({
+                    x: 0.3 + Math.random() * 0.4,
+                    y: Math.random() * 0.92 + 0.04,
+                    r: 0.008 + Math.random() * 0.025,
+                    speed: 0.08 + Math.random() * 0.12,
+                    phase: Math.random() * 100,
+                    brightness: 0.5 + Math.random() * 0.5
+                });
+            }
+        }
+        initParticles();
+
+        function drawGasifier(er, h, d) {
+            const hd = h / DIAMETER;
+            const W2 = W,
+                H2 = H;
+
+            ctx.clearRect(0, 0, W2, H2);
+
+            // ── тло ──
+            const grad = ctx.createRadialGradient(W2 * 0.5, H2 * 0.5, 20, W2 * 0.5, H2 * 0.55, W2 * 0.7);
+            grad.addColorStop(0, '#1b3d40');
+            grad.addColorStop(1, '#081216');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W2, H2);
+
+            // ── реактор (циліндр) ──
+            const rx = W2 * 0.38,
+                ry = W2 * 0.30;
+            const rw = W2 * 0.24,
+                rh = H2 * 0.76;
+            const topY = H2 * 0.10;
+            const botY = topY + rh;
+
+            // тінь реактора
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 30;
+            ctx.shadowOffsetY = 6;
+
+            // зовнішній контур
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            // корпус – лівий край
+            const cx = rx,
+                cy = topY + rh / 2;
+
+            // малюємо циліндр з градієнтом
+            const gradCyl = ctx.createLinearGradient(rx - rw * 0.1, 0, rx + rw * 0.1, 0);
+            gradCyl.addColorStop(0, 'rgba(60,100,100,0.15)');
+            gradCyl.addColorStop(0.3, 'rgba(120,180,170,0.25)');
+            gradCyl.addColorStop(0.7, 'rgba(120,180,170,0.20)');
+            gradCyl.addColorStop(1, 'rgba(40,70,70,0.10)');
+
+            // стінки
+            ctx.strokeStyle = 'rgba(140,210,200,0.25)';
+            ctx.lineWidth = 2.5;
+            ctx.shadowBlur = 0;
+
+            // форма реактора – прямокутник з округленими кутами
+            const rad = 14;
+            const rx1 = rx - rw / 2,
+                rx2 = rx + rw / 2;
+            const ry1 = topY,
+                ry2 = botY;
+
+            ctx.beginPath();
+            ctx.moveTo(rx1 + rad, ry1);
+            ctx.lineTo(rx2 - rad, ry1);
+            ctx.quadraticCurveTo(rx2, ry1, rx2, ry1 + rad);
+            ctx.lineTo(rx2, ry2 - rad);
+            ctx.quadraticCurveTo(rx2, ry2, rx2 - rad, ry2);
+            ctx.lineTo(rx1 + rad, ry2);
+            ctx.quadraticCurveTo(rx1, ry2, rx1, ry2 - rad);
+            ctx.lineTo(rx1, ry1 + rad);
+            ctx.quadraticCurveTo(rx1, ry1, rx1 + rad, ry1);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(10,30,34,0.5)';
+            ctx.fill();
+            ctx.stroke();
+
+            // ── Зони газифікації ──
+            // Визначення висот зон (відносно висоти реактора)
+            const hTotal = rh;
+            // частки зон: drying (0.15), pyrolysis (0.20), oxidation (0.25), reduction (0.40)
+            const fracDrying = 0.15;
+            const fracPyro = 0.20;
+            const fracOx = 0.25;
+            const fracRed = 0.40;
+
+            // коригуємо зони в залежності від H/D
+            const hFactor = Math.max(0.5, Math.min(1.4, hd * 1.8));
+
+            const hDrying = hTotal * fracDrying * (0.7 + 0.3 * hFactor);
+            const hPyro = hTotal * fracPyro * (0.7 + 0.3 * hFactor);
+            const hOx = hTotal * fracOx * (0.6 + 0.4 * hFactor);
+            const hRed = hTotal - hDrying - hPyro - hOx;
+
+            // позиції зон (зверху вниз)
+            let yPos = topY;
+            const zones = [
+                { name: 'Сушіння', y: yPos, h: hDrying, color: 'rgba(180,140,80,0.35)', label: 'Сушіння' },
+                { name: 'Піроліз', y: yPos + hDrying, h: hPyro, color: 'rgba(200,120,50,0.35)', label: 'Піроліз' },
+                { name: 'Окислення', y: yPos + hDrying + hPyro, h: hOx, color: 'rgba(220,80,40,0.45)', label: 'Окислення' },
+                { name: 'Відновлення', y: yPos + hDrying + hPyro + hOx, h: hRed, color: 'rgba(80,160,140,0.35)',
+                label: 'Відновлення' }
+            ];
+
+            // малюємо зони
+            for (const zone of zones) {
+                const zy = zone.y;
+                const zh = zone.h;
+                if (zh < 2) continue;
+                const x1 = rx1 + 6,
+                    x2 = rx2 - 6;
+                ctx.fillStyle = zone.color;
+                ctx.beginPath();
+                ctx.roundRect(x1, zy, x2 - x1, zh, 6);
+                ctx.fill();
+
+                // підпис зони
+                if (zh > 16) {
+                    ctx.fillStyle = 'rgba(220,240,235,0.55)';
+                    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(zone.label, (x1 + x2) / 2, zy + zh / 2);
+                }
+            }
+
+            // ── полум'я в зоні окислення ──
+            const oxZone = zones[2];
+            if (oxZone && oxZone.h > 4) {
+                const oxY = oxZone.y + oxZone.h * 0.3;
+                const oxH = oxZone.h * 0.5;
+                for (let i = 0; i < 8; i++) {
+                    const fx = rx + (Math.random() - 0.5) * rw * 0.6;
+                    const fy = oxY + Math.random() * oxH;
+                    const fr = 6 + Math.random() * 14;
+                    const alpha = 0.15 + Math.random() * 0.25;
+                    const gradF = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+                    gradF.addColorStop(0, `rgba(255,200,80,${alpha})`);
+                    gradF.addColorStop(0.5, `rgba(255,120,40,${alpha*0.7})`);
+                    gradF.addColorStop(1, `rgba(200,60,20,0)`);
+                    ctx.fillStyle = gradF;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // ── частинки палива (рухомі) ──
+            const speedFactor = 0.3 + 0.7 * (1 - Math.min(1, d / 60));
+            for (const p of particles) {
+                const px = rx1 + 8 + p.x * (rw - 16);
+                const py = topY + 6 + p.y * (rh - 12);
+                const pr = 3 + p.r * 14 * (0.5 + 0.5 * Math.min(1, d / 40));
+
+                // колір частинки: від світло-коричневого до темного
+                const bright = 0.35 + 0.65 * (1 - (py - topY) / rh);
+                const rCol = 80 + 100 * bright;
+                const gCol = 50 + 70 * bright;
+                const bCol = 20 + 40 * bright;
+                ctx.fillStyle = `rgba(${rCol},${gCol},${bCol},0.7)`;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = 'rgba(0,0,0,0.3)';
+                ctx.beginPath();
+                ctx.ellipse(px, py, pr, pr * 0.7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // рух
+                p.y -= p.speed * 0.002 * speedFactor;
+                if (p.y < 0.02) {
+                    p.y = 0.96;
+                    p.x = 0.2 + Math.random() * 0.6;
+                }
+            }
+            ctx.shadowBlur = 0;
+
+            // ── стрілки повітря (вдув) ──
+            const airX = rx2 + 18;
+            const airY = zones[2] ? zones[2].y + zones[2].h * 0.5 : topY + rh * 0.45;
+            const airLen = 28 + 12 * (er - 0.18) / 0.27;
+
+            ctx.strokeStyle = 'rgba(100,220,255,0.35)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([4, 6]);
+            ctx.beginPath();
+            ctx.moveTo(airX, airY);
+            ctx.lineTo(airX + airLen, airY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // наконечник стрілки
+            ctx.fillStyle = 'rgba(100,220,255,0.4)';
+            ctx.beginPath();
+            ctx.moveTo(airX + airLen + 8, airY);
+            ctx.lineTo(airX + airLen - 4, airY - 6);
+            ctx.lineTo(airX + airLen - 4, airY + 6);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(140,230,255,0.5)';
+            ctx.font = '10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Повітря', airX + airLen + 14, airY);
+
+            // ── стрілка газу (вихід) ──
+            const gasX = rx1 - 20;
+            const gasY = botY - 10;
+            ctx.strokeStyle = 'rgba(200,255,200,0.25)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(gasX, gasY);
+            ctx.lineTo(gasX - 36, gasY);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(200,255,200,0.3)';
+            ctx.beginPath();
+            ctx.moveTo(gasX - 40, gasY);
+            ctx.lineTo(gasX - 32, gasY - 6);
+            ctx.lineTo(gasX - 32, gasY + 6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(180,240,200,0.5)';
+            ctx.font = '10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('Генераторний газ', gasX - 44, gasY);
+
+            // ── підписи параметрів ──
+            ctx.fillStyle = 'rgba(180,220,210,0.5)';
+            ctx.font = '11px "Segoe UI", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(`D = ${DIAMETER} мм`, rx1 + 6, botY + 22);
+            ctx.textAlign = 'right';
+            ctx.fillText(`H = ${h} мм  ·  H/D = ${(h/DIAMETER).toFixed(2)}`, rx2 - 6, botY + 22);
+
+            // ── індикатор температури (колірна шкала) ──
+            const tempX = rx2 + 50;
+            const tempY = topY + 20;
+            const tempH = rh - 40;
+            const gradT = ctx.createLinearGradient(0, tempY, 0, tempY + tempH);
+            gradT.addColorStop(0, '#4a7a8a');
+            gradT.addColorStop(0.3, '#c47a3a');
+            gradT.addColorStop(0.6, '#d94a2a');
+            gradT.addColorStop(0.85, '#c47a3a');
+            gradT.addColorStop(1, '#4a7a8a');
+            ctx.fillStyle = gradT;
+            ctx.beginPath();
+            ctx.roundRect(tempX, tempY, 8, tempH, 4);
+            ctx.fill();
+
+            // мітки температури
+            ctx.fillStyle = 'rgba(180,220,210,0.4)';
+            ctx.font = '8px "Segoe UI", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('~300°C', tempX + 14, tempY + 8);
+            ctx.fillText('~800°C', tempX + 14, tempY + tempH * 0.5);
+            ctx.fillText('~500°C', tempX + 14, tempY + tempH - 8);
+
+            // ── заголовок над реактором ──
+            ctx.fillStyle = 'rgba(200,240,230,0.4)';
+            ctx.font = '12px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('Завантаження біомаси', rx, topY - 8);
+
+            // стрілка завантаження
+            ctx.strokeStyle = 'rgba(200,240,230,0.2)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 5]);
+            ctx.beginPath();
+            ctx.moveTo(rx, topY - 4);
+            ctx.lineTo(rx, topY - 20);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(200,240,230,0.25)';
+            ctx.beginPath();
+            ctx.moveTo(rx, topY - 26);
+            ctx.lineTo(rx - 5, topY - 18);
+            ctx.lineTo(rx + 5, topY - 18);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // ─── roundRect polyfill для Canvas ───
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                if (r > w / 2) r = w / 2;
+                if (r > h / 2) r = h / 2;
+                this.moveTo(x + r, y);
+                this.arcTo(x + w, y, x + w, y + h, r);
+                this.arcTo(x + w, y + h, x, y + h, r);
+                this.arcTo(x, y + h, x, y, r);
+                this.arcTo(x, y, x + w, y, r);
+                return this;
+            };
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // 3.  CHART.JS – ДІАГРАМА СКЛАДУ ГАЗУ
+        // ═══════════════════════════════════════════════════════════════
+
+        const chartCtx = document.getElementById('compChart').getContext('2d');
+        let gasChart;
+
+        function initChart() {
+            const labels = ['CO', 'H₂', 'CH₄', 'CO₂', 'N₂'];
+            const colors = ['#4cd9a0', '#78c8ff', '#f5b86e', '#e8846e', '#a8b8c8'];
+
+            gasChart = new Chart(chartCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Об\'ємна частка, %',
+                        data: [21, 16, 3.5, 10.5, 49],
+                        backgroundColor: colors.map(c => c + 'cc'),
+                        borderColor: colors,
+                        borderWidth: 2,
+                        borderRadius: 4,
+                        barPercentage: 0.7,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    return ctx.parsed.y.toFixed(1) + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 60,
+                            ticks: {
+                                color: '#6a9a94',
+                                font: { size: 10 },
+                                callback: function(v) { return v + '%'; }
+                            },
+                            grid: {
+                                color: 'rgba(255,255,255,0.05)',
+                                drawBorder: false
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#8ab8b0',
+                                font: { size: 12, weight: '600' }
+                            },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChart(gas) {
+            if (!gasChart) return;
+            const data = [gas.CO, gas.H2, gas.CH4, gas.CO2, gas.N2];
+            gasChart.data.datasets[0].data = data;
+            gasChart.update();
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // 4.  ЗВ'ЯЗУВАННЯ UI ТА ОНОВЛЕННЯ
+        // ═══════════════════════════════════════════════════════════════
+
+        const erSlider = document.getElementById('erSlider');
+        const hSlider = document.getElementById('hSlider');
+        const dSlider = document.getElementById('dSlider');
+
+        const erVal = document.getElementById('erVal');
+        const hVal = document.getElementById('hVal');
+        const dVal = document.getElementById('dVal');
+        const hdRatio = document.getElementById('hdRatio');
+
+        const dispCO = document.getElementById('dispCO');
+        const dispH2 = document.getElementById('dispH2');
+        const dispCH4 = document.getElementById('dispCH4');
+        const dispCO2 = document.getElementById('dispCO2');
+        const dispN2 = document.getElementById('dispN2');
+        const dispSum = document.getElementById('dispSum');
+
+        const metricLHV = document.getElementById('metricLHV');
+        const metricEff = document.getElementById('metricEff');
+
+        let currentGas = null;
+
+        function updateAll() {
+            const er = parseFloat(erSlider.value);
+            const h = parseInt(hSlider.value);
+            const d = parseInt(dSlider.value);
+
+            // оновлення відображення значень
+            erVal.textContent = er.toFixed(3);
+            hVal.textContent = h + ' мм';
+            dVal.textContent = d + ' мм';
+            const hd = h / DIAMETER;
+            hdRatio.textContent = hd.toFixed(2);
+
+            // розрахунок складу
+            const gas = computeGas(er, h, d);
+            currentGas = gas;
+
+            // відображення складу
+            dispCO.innerHTML = gas.CO.toFixed(1) + '<span class="pct">%</span>';
+            dispH2.innerHTML = gas.H2.toFixed(1) + '<span class="pct">%</span>';
+            dispCH4.innerHTML = gas.CH4.toFixed(1) + '<span class="pct">%</span>';
+            dispCO2.innerHTML = gas.CO2.toFixed(1) + '<span class="pct">%</span>';
+            dispN2.innerHTML = gas.N2.toFixed(1) + '<span class="pct">%</span>';
+            const sum = gas.CO + gas.H2 + gas.CH4 + gas.CO2 + gas.N2;
+            dispSum.textContent = sum.toFixed(1) + '%';
+
+            // метрики
+            const lhv = computeLHV(gas);
+            const eff = computeEfficiency(gas, er);
+            metricLHV.innerHTML = lhv.toFixed(2) + ' <span class="unit">MJ/m³</span>';
+            metricEff.innerHTML = eff.toFixed(1) + ' <span class="unit">%</span>';
+
+            // оновлення діаграми
+            updateChart(gas);
+
+            // оновлення візуалізації
+            drawGasifier(er, h, d);
+
+            // стилізація метрик
+            const isOptimal = (er >= 0.30 && er <= 0.35 && hd >= 0.50 && hd <= 0.60);
+            document.querySelectorAll('.metric-box').forEach(el => {
+                el.classList.toggle('good', isOptimal);
+                el.classList.toggle('warn', !isOptimal);
+            });
+        }
+
+        // ─── події ───
+        erSlider.addEventListener('input', updateAll);
+        hSlider.addEventListener('input', updateAll);
+        dSlider.addEventListener('input', updateAll);
+
+        // ─── анімаційний цикл для частинок ───
+        function animateParticles() {
+            // оновлюємо частинки тільки якщо є поточний стан
+            if (currentGas) {
+                // невелике оновлення позицій частинок вже відбувається в drawGasifier
+                // просто перемальовуємо з поточними параметрами
+                const er = parseFloat(erSlider.value);
+                const h = parseInt(hSlider.value);
+                const d = parseInt(dSlider.value);
+                drawGasifier(er, h, d);
+            }
+            requestAnimationFrame(animateParticles);
+        }
+
+        // ─── ініціалізація ───
+        initChart();
+        updateAll();
+
+        // запускаємо анімаційний цикл (перемальовуємо газогенератор з частотою кадрів)
+        // але щоб не спамити, використаємо окремий цикл
+        let frameCount = 0;
+
+        function animLoop() {
+            frameCount++;
+            // оновлюємо частинки кожен 2-й кадр для плавності
+            if (frameCount % 2 === 0) {
+                // зміщуємо частинки
+                for (const p of particles) {
+                    p.y -= p.speed * 0.002 * (0.5 + 0.5 * (1 - Math.min(1, parseInt(dSlider.value) / 60)));
+                    if (p.y < 0.02) {
+                        p.y = 0.96;
+                        p.x = 0.2 + Math.random() * 0.6;
+                    }
+                }
+                // перемальовуємо
+                const er = parseFloat(erSlider.value);
+                const h = parseInt(hSlider.value);
+                const d = parseInt(dSlider.value);
+                drawGasifier(er, h, d);
+            }
+            requestAnimationFrame(animLoop);
+        }
+
+        // запускаємо анімацію
+        animLoop();
+
+        // ─── реагування на зміну розміру вікна ───
+        window.addEventListener('resize', () => {
+            // оновлюємо чарт (він адаптивний)
+            if (gasChart) gasChart.resize();
+        });
+
+        // ─── додаткове: оновлення при завантаженні ───
+        console.log('🌳 Симулятор газогенератора біомаси завантажено');
+        console.log('📊 Параметри: ER, H, d → склад газу');
+    </script>
+
+</body>
+</html>
